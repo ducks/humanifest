@@ -56,7 +56,7 @@ wai init
 whoami-cli init
 ```
 
-This will ask you questions and generate `~/.config/agent/whoami.toml`.
+This will ask you questions and generate `~/.config/whoami/default.toml`.
 
 View your profile:
 
@@ -80,6 +80,25 @@ export AGENT_WHOAMI=~/dotfiles/whoami.toml
 wai show
 ```
 
+## Multiple profiles
+
+Profiles live in `~/.config/whoami/<name>.toml`, so you can keep separate
+identities (e.g. work vs personal) and pick one per command:
+
+```bash
+wai init -o ~/.config/whoami/work.toml   # create a named profile
+
+wai show                          # reads ~/.config/whoami/default.toml
+wai show --profile work           # reads ~/.config/whoami/work.toml
+wai convert agents -p work        # generate a work-context AGENTS.md
+
+export WHOAMI_PROFILE=work        # or select via environment
+wai show
+```
+
+Resolution order: an explicit path (or `$AGENT_WHOAMI`) wins, then `--profile`,
+then `$WHOAMI_PROFILE`, then `default.toml`. See [SPEC.md](SPEC.md#location).
+
 ## Usage
 
 ### For Users
@@ -92,9 +111,9 @@ wai init
 
 **Option 2: Create manually**
 
-1. Copy [examples/whoami.toml](examples/whoami.toml) to `~/.config/agent/whoami.toml`
+1. Copy [examples/whoami.toml](examples/whoami.toml) to `~/.config/whoami/default.toml`
 2. Edit to match your preferences
-3. Validate: `wai ~/.config/agent/whoami.toml`
+3. Validate: `wai ~/.config/whoami/default.toml`
 
 **Option 3: Start minimal**
 
@@ -105,7 +124,7 @@ Copy [examples/minimal.toml](examples/minimal.toml) and expand as needed.
 If your profile contains API keys or email addresses:
 
 ```bash
-sops -e -i ~/.config/agent/whoami.toml
+sops -e -i ~/.config/whoami/default.toml
 ```
 
 Note: AI tools need SOPS support to read encrypted profiles. Tools that implement the whoami spec can automatically load user context from this file.
@@ -190,7 +209,7 @@ wai show
 wai show ~/dotfiles/whoami.toml
 
 # Validate an existing profile
-wai ~/.config/agent/whoami.toml
+wai ~/.config/whoami/default.toml
 
 # Create at custom location
 wai init -o ~/dotfiles/agent/whoami.toml
@@ -213,13 +232,14 @@ wai convert yaml                        # YAML output to stdout
 
 1. Add to your dotfiles repo:
    ```bash
-   mkdir -p ~/dotfiles/agent
-   cp ~/.config/agent/whoami.toml ~/dotfiles/agent/
+   mkdir -p ~/dotfiles/whoami
+   cp ~/.config/whoami/default.toml ~/dotfiles/whoami/
    ```
 
 2. Symlink on new machines:
    ```bash
-   ln -s ~/dotfiles/agent/whoami.toml ~/.config/agent/whoami.toml
+   mkdir -p ~/.config/whoami
+   ln -s ~/dotfiles/whoami/default.toml ~/.config/whoami/default.toml
    ```
 
 3. Version and sync across machines
@@ -228,7 +248,7 @@ wai convert yaml                        # YAML output to stdout
 
 See [SPEC.md](SPEC.md) for the complete format specification.
 
-**Version:** 20260330 (Draft)
+**Version:** 20260723 (Draft)
 
 ## Contributing
 
