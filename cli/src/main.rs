@@ -1078,10 +1078,28 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
         }
     }
 
-    // Projects
+    // Workspace - the map, not the list. This comes before pinned projects
+    // because "projects live in ~/dev, notes in ~/claude/notes" is what lets
+    // an agent find the current set itself, instead of trusting a stale list.
+    if let Some(context) = &profile.context {
+        if let Some(table) = context.as_table() {
+            if !table.is_empty() {
+                md.push_str("## Workspace\n\n");
+                for (key, value) in table {
+                    if let Some(s) = value.as_str() {
+                        md.push_str(&format!("- {}: {}\n", context_label(key), s));
+                    }
+                }
+                md.push('\n');
+            }
+        }
+    }
+
+    // Pinned projects - a deliberately small set surfaced by name. NOT an
+    // inventory (that is what the workspace root above is for).
     if let Some(projects) = &profile.projects {
         if !projects.active.is_empty() {
-            md.push_str("## Active projects\n\n");
+            md.push_str("## Pinned projects\n\n");
             for p in &projects.active {
                 md.push_str(&format!("- **{}**", p.name));
                 if let Some(desc) = &p.description {
@@ -1103,27 +1121,26 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
         }
     }
 
-    // Context - paths worth knowing
-    if let Some(context) = &profile.context {
-        if let Some(table) = context.as_table() {
-            if !table.is_empty() {
-                md.push_str("## Context\n\n");
-                for (key, value) in table {
-                    if let Some(s) = value.as_str() {
-                        md.push_str(&format!("- {key}: {s}\n"));
-                    }
-                }
-                md.push('\n');
-            }
-        }
-    }
-
     // Trim any trailing blank lines to a single newline.
     while md.ends_with("\n\n") {
         md.pop();
     }
 
     Ok(md)
+}
+
+/// Human-readable label for a known `[context]` key in the Workspace section.
+/// Unknown keys pass through unchanged so custom conventions still render.
+fn context_label(key: &str) -> &str {
+    match key {
+        "projects_root" => "Projects live in",
+        "project_layout" => "Project layout",
+        "notes" => "Notes",
+        "daily_notes_format" => "Daily notes",
+        "dotfiles" => "Dotfiles",
+        "projects_index" => "Projects index",
+        other => other,
+    }
 }
 
 /// Pull the string items out of a TOML array, dropping non-strings.
@@ -1329,6 +1346,7 @@ description = "Self-hosted scrobbler"
 tech = ["rust", "axum"]
 
 [context]
+projects_root = "~/dev"
 notes = "~/claude/notes"
 
 [boundaries]
@@ -1356,10 +1374,13 @@ yes = ["ship early, iterate", "boring technology"]
         // Preferences flattened
         assert!(md.contains("- code.testing_philosophy: integration-over-unit"));
         assert!(md.contains("- code.line_length: 100"));
-        // Projects
+        // Pinned projects
+        assert!(md.contains("## Pinned projects"));
         assert!(md.contains("- **scrob** - Self-hosted scrobbler (~/dev/scrob; rust, axum)"));
-        // Context
-        assert!(md.contains("- notes: ~/claude/notes"));
+        // Workspace map - the labeled convention, not a bare dump
+        assert!(md.contains("## Workspace"));
+        assert!(md.contains("- Projects live in: ~/dev"));
+        assert!(md.contains("- Notes: ~/claude/notes"));
     }
 
     #[test]
