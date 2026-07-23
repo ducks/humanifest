@@ -139,11 +139,16 @@ fn main() -> Result<()> {
     match cli.command {
         Some(Commands::Init { output }) => init_profile(output),
         Some(Commands::Show { path, profile }) => show_profile(path, profile),
-        Some(Commands::Convert { format, input, profile, out }) => {
-            convert_profile(format, input, profile, out)
-        }
+        Some(Commands::Convert {
+            format,
+            input,
+            profile,
+            out,
+        }) => convert_profile(format, input, profile, out),
         None => {
-            let path = cli.path.context("Path to whoami.toml required (or use 'init' subcommand)")?;
+            let path = cli
+                .path
+                .context("Path to whoami.toml required (or use 'init' subcommand)")?;
             validate_profile(path)
         }
     }
@@ -252,7 +257,10 @@ fn init_profile(output: Option<PathBuf>) -> Result<()> {
         .with_prompt("Primary languages (comma-separated)")
         .with_initial_text("python, javascript")
         .interact_text()?;
-    let primary_languages: Vec<String> = primary_languages.split(',').map(|s| s.trim().to_string()).collect();
+    let primary_languages: Vec<String> = primary_languages
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .collect();
 
     let editor: String = Input::with_theme(&theme)
         .with_prompt("Editor")
@@ -294,7 +302,10 @@ fn init_profile(output: Option<PathBuf>) -> Result<()> {
             let project_tech: Vec<String> = if project_tech.is_empty() {
                 vec![]
             } else {
-                project_tech.split(',').map(|s| s.trim().to_string()).collect()
+                project_tech
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .collect()
             };
 
             projects.push((project_name, project_path, project_desc, project_tech));
@@ -315,47 +326,64 @@ fn init_profile(output: Option<PathBuf>) -> Result<()> {
 
     // Person
     toml.push_str("[person]\n");
-    toml.push_str(&format!("name = \"{}\"\n", name));
-    toml.push_str(&format!("roles = [{}]\n",
-        roles.iter().map(|r| format!("\"{}\"", r)).collect::<Vec<_>>().join(", ")));
+    toml.push_str(&format!("name = \"{name}\"\n"));
+    toml.push_str(&format!(
+        "roles = [{}]\n",
+        roles
+            .iter()
+            .map(|r| format!("\"{r}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
     if !pronouns.is_empty() {
-        toml.push_str(&format!("pronouns = \"{}\"\n", pronouns));
+        toml.push_str(&format!("pronouns = \"{pronouns}\"\n"));
     }
     toml.push('\n');
 
     // Communication
     toml.push_str("[communication]\n");
-    toml.push_str(&format!("style = \"{}\"\n", style));
-    toml.push_str(&format!("code_comments = \"{}\"\n", code_comments));
-    toml.push_str(&format!("emoji_in_code = {}\n", emoji_in_code));
-    toml.push_str(&format!("emoji_in_commits = {}\n", emoji_in_commits));
+    toml.push_str(&format!("style = \"{style}\"\n"));
+    toml.push_str(&format!("code_comments = \"{code_comments}\"\n"));
+    toml.push_str(&format!("emoji_in_code = {emoji_in_code}\n"));
+    toml.push_str(&format!("emoji_in_commits = {emoji_in_commits}\n"));
     toml.push('\n');
 
     // Technical
     toml.push_str("[technical.languages]\n");
-    toml.push_str(&format!("primary = [{}]\n",
-        primary_languages.iter().map(|l| format!("\"{}\"", l)).collect::<Vec<_>>().join(", ")));
+    toml.push_str(&format!(
+        "primary = [{}]\n",
+        primary_languages
+            .iter()
+            .map(|l| format!("\"{l}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
     toml.push('\n');
 
     toml.push_str("[technical.tools]\n");
-    toml.push_str(&format!("editor = \"{}\"\n", editor));
-    toml.push_str(&format!("shell = \"{}\"\n", shell));
+    toml.push_str(&format!("editor = \"{editor}\"\n"));
+    toml.push_str(&format!("shell = \"{shell}\"\n"));
     toml.push('\n');
 
     // Projects
     if !projects.is_empty() {
         for (name, path, desc, tech) in projects {
             toml.push_str("[[projects.active]]\n");
-            toml.push_str(&format!("name = \"{}\"\n", name));
+            toml.push_str(&format!("name = \"{name}\"\n"));
             if !path.is_empty() {
-                toml.push_str(&format!("path = \"{}\"\n", path));
+                toml.push_str(&format!("path = \"{path}\"\n"));
             }
             if !desc.is_empty() {
-                toml.push_str(&format!("description = \"{}\"\n", desc));
+                toml.push_str(&format!("description = \"{desc}\"\n"));
             }
             if !tech.is_empty() {
-                toml.push_str(&format!("tech = [{}]\n",
-                    tech.iter().map(|t| format!("\"{}\"", t)).collect::<Vec<_>>().join(", ")));
+                toml.push_str(&format!(
+                    "tech = [{}]\n",
+                    tech.iter()
+                        .map(|t| format!("\"{t}\""))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
             }
             toml.push('\n');
         }
@@ -380,8 +408,7 @@ fn validate_profile(path: PathBuf) -> Result<()> {
     let content = fs::read_to_string(&path)
         .with_context(|| format!("Failed to read file: {}", path.display()))?;
 
-    let profile: Profile = toml::from_str(&content)
-        .context("Failed to parse TOML")?;
+    let profile: Profile = toml::from_str(&content).context("Failed to parse TOML")?;
 
     // Validate version
     if profile.version.is_empty() {
@@ -397,7 +424,7 @@ fn validate_profile(path: PathBuf) -> Result<()> {
     if let Some(projects) = &profile.projects {
         for (i, project) in projects.active.iter().enumerate() {
             if project.name.is_empty() {
-                anyhow::bail!("Project {} has empty name field", i);
+                anyhow::bail!("Project {i} has empty name field");
             }
         }
     }
@@ -407,7 +434,7 @@ fn validate_profile(path: PathBuf) -> Result<()> {
 
     if let Some(person) = &profile.person {
         if let Some(name) = &person.name {
-            println!("  Name: {}", name);
+            println!("  Name: {name}");
         }
         if !person.roles.is_empty() {
             println!("  Roles: {}", person.roles.join(", "));
@@ -429,8 +456,7 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
     let content = fs::read_to_string(&profile_path)
         .with_context(|| format!("Failed to read file: {}", profile_path.display()))?;
 
-    let profile: Profile = toml::from_str(&content)
-        .context("Failed to parse TOML")?;
+    let profile: Profile = toml::from_str(&content).context("Failed to parse TOML")?;
 
     println!("\n{}\n", "=".repeat(60));
     println!("  whoami profile: {}", profile_path.display());
@@ -440,19 +466,19 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
     if let Some(person) = &profile.person {
         println!("[Person]");
         if let Some(name) = &person.name {
-            println!("  Name: {}", name);
+            println!("  Name: {name}");
         }
         if let Some(username) = &person.username {
-            println!("  Username: {}", username);
+            println!("  Username: {username}");
         }
         if let Some(email) = &person.email {
-            println!("  Email: {}", email);
+            println!("  Email: {email}");
         }
         if !person.roles.is_empty() {
             println!("  Roles: {}", person.roles.join(", "));
         }
         if let Some(pronouns) = &person.pronouns {
-            println!("  Pronouns: {}", pronouns);
+            println!("  Pronouns: {pronouns}");
         }
         println!();
     }
@@ -461,22 +487,22 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
     if let Some(comm) = &profile.communication {
         println!("[Communication]");
         if let Some(style) = &comm.style {
-            println!("  Style: {}", style);
+            println!("  Style: {style}");
         }
         if let Some(code_comments) = &comm.code_comments {
-            println!("  Code comments: {}", code_comments);
+            println!("  Code comments: {code_comments}");
         }
         if let Some(emoji_code) = comm.emoji_in_code {
-            println!("  Emoji in code: {}", emoji_code);
+            println!("  Emoji in code: {emoji_code}");
         }
         if let Some(emoji_commits) = comm.emoji_in_commits {
-            println!("  Emoji in commits: {}", emoji_commits);
+            println!("  Emoji in commits: {emoji_commits}");
         }
         if let Some(tone) = &comm.tone {
-            println!("  Tone: {}", tone);
+            println!("  Tone: {tone}");
         }
         if let Some(explanations) = &comm.explanations {
-            println!("  Explanations: {}", explanations);
+            println!("  Explanations: {explanations}");
         }
         println!();
     }
@@ -489,7 +515,8 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
             if let Some(table) = languages.as_table() {
                 for (key, value) in table {
                     if let Some(arr) = value.as_array() {
-                        let items: Vec<String> = arr.iter()
+                        let items: Vec<String> = arr
+                            .iter()
                             .filter_map(|v| v.as_str())
                             .map(|s| s.to_string())
                             .collect();
@@ -503,7 +530,8 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
             if let Some(table) = frameworks.as_table() {
                 for (key, value) in table {
                     if let Some(arr) = value.as_array() {
-                        let items: Vec<String> = arr.iter()
+                        let items: Vec<String> = arr
+                            .iter()
                             .filter_map(|v| v.as_str())
                             .map(|s| s.to_string())
                             .collect();
@@ -517,9 +545,10 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
             if let Some(table) = tools.as_table() {
                 for (key, value) in table {
                     if let Some(s) = value.as_str() {
-                        println!("  {}: {}", key, s);
+                        println!("  {key}: {s}");
                     } else if let Some(arr) = value.as_array() {
-                        let items: Vec<String> = arr.iter()
+                        let items: Vec<String> = arr
+                            .iter()
                             .filter_map(|v| v.as_str())
                             .map(|s| s.to_string())
                             .collect();
@@ -538,16 +567,16 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
             for project in &projects.active {
                 println!("  • {}", project.name);
                 if let Some(path) = &project.path {
-                    println!("    Path: {}", path);
+                    println!("    Path: {path}");
                 }
                 if let Some(desc) = &project.description {
-                    println!("    Description: {}", desc);
+                    println!("    Description: {desc}");
                 }
                 if !project.tech.is_empty() {
                     println!("    Tech: {}", project.tech.join(", "));
                 }
                 if let Some(url) = &project.url {
-                    println!("    URL: {}", url);
+                    println!("    URL: {url}");
                 }
             }
             println!();
@@ -605,7 +634,7 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
                 println!("[Links]");
                 for (key, value) in table {
                     if let Some(s) = value.as_str() {
-                        println!("  {}: {}", key, s);
+                        println!("  {key}: {s}");
                     }
                 }
                 println!();
@@ -622,11 +651,11 @@ fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
                     if let Some(s) = value.as_str() {
                         // Hide actual key values
                         if s.starts_with("ENC[") {
-                            println!("  {}: [encrypted]", key);
+                            println!("  {key}: [encrypted]");
                         } else if s.len() > 10 {
-                            println!("  {}: {}...{}", key, &s[..4], &s[s.len()-4..]);
+                            println!("  {}: {}...{}", key, &s[..4], &s[s.len() - 4..]);
                         } else {
-                            println!("  {}: [hidden]", key);
+                            println!("  {key}: [hidden]");
                         }
                     }
                 }
@@ -644,24 +673,25 @@ fn print_toml_table(table: &toml::map::Map<String, toml::Value>, indent: usize) 
     let prefix = "  ".repeat(indent);
     for (key, value) in table {
         match value {
-            toml::Value::String(s) => println!("{}{}: {}", prefix, key, s),
-            toml::Value::Integer(i) => println!("{}{}: {}", prefix, key, i),
-            toml::Value::Float(f) => println!("{}{}: {}", prefix, key, f),
-            toml::Value::Boolean(b) => println!("{}{}: {}", prefix, key, b),
+            toml::Value::String(s) => println!("{prefix}{key}: {s}"),
+            toml::Value::Integer(i) => println!("{prefix}{key}: {i}"),
+            toml::Value::Float(f) => println!("{prefix}{key}: {f}"),
+            toml::Value::Boolean(b) => println!("{prefix}{key}: {b}"),
             toml::Value::Array(arr) => {
-                let items: Vec<String> = arr.iter()
+                let items: Vec<String> = arr
+                    .iter()
                     .map(|v| match v {
                         toml::Value::String(s) => s.clone(),
-                        _ => format!("{:?}", v),
+                        _ => format!("{v:?}"),
                     })
                     .collect();
                 println!("{}{}: {}", prefix, key, items.join(", "));
-            },
+            }
             toml::Value::Table(t) => {
-                println!("{}{}:", prefix, key);
+                println!("{prefix}{key}:");
                 print_toml_table(t, indent + 1);
-            },
-            _ => println!("{}{}: {:?}", prefix, key, value),
+            }
+            _ => println!("{prefix}{key}: {value:?}"),
         }
     }
 }
@@ -677,8 +707,7 @@ fn convert_profile(
     let content = fs::read_to_string(&profile_path)
         .with_context(|| format!("Failed to read file: {}", profile_path.display()))?;
 
-    let profile: Profile = toml::from_str(&content)
-        .context("Failed to parse TOML")?;
+    let profile: Profile = toml::from_str(&content).context("Failed to parse TOML")?;
 
     let output = match format.to_lowercase().as_str() {
         "vcf" => convert_to_vcf(&profile)?,
@@ -690,8 +719,7 @@ fn convert_profile(
         // filename is the only difference between tools.
         "agents" | "agents.md" | "claude" | "claude.md" => convert_to_agents(&profile)?,
         _ => anyhow::bail!(
-            "Unsupported format: {}. Supported formats: vcf, json, yaml, schema-org, agents",
-            format
+            "Unsupported format: {format}. Supported formats: vcf, json, yaml, schema-org, agents"
         ),
     };
 
@@ -700,7 +728,7 @@ fn convert_profile(
         fs::write(&out_path, output)?;
         eprintln!("✓ Converted to {} at {}", format, out_path.display());
     } else {
-        print!("{}", output);
+        print!("{output}");
     }
 
     Ok(())
@@ -715,19 +743,19 @@ fn convert_to_vcf(profile: &Profile) -> Result<String> {
     if let Some(person) = &profile.person {
         // FN (Full Name) - required field
         if let Some(name) = &person.name {
-            vcf.push_str(&format!("FN:{}\n", name));
+            vcf.push_str(&format!("FN:{name}\n"));
             // N (Structured Name) - format: Family;Given;Additional;Prefix;Suffix
-            vcf.push_str(&format!("N:;{};;;\n", name));
+            vcf.push_str(&format!("N:;{name};;;\n"));
         }
 
         // EMAIL
         if let Some(email) = &person.email {
-            vcf.push_str(&format!("EMAIL;TYPE=INTERNET:{}\n", email));
+            vcf.push_str(&format!("EMAIL;TYPE=INTERNET:{email}\n"));
         }
 
         // NICKNAME (username)
         if let Some(username) = &person.username {
-            vcf.push_str(&format!("NICKNAME:{}\n", username));
+            vcf.push_str(&format!("NICKNAME:{username}\n"));
         }
 
         // ROLE
@@ -737,7 +765,7 @@ fn convert_to_vcf(profile: &Profile) -> Result<String> {
 
         // X-PRONOUNS (custom field)
         if let Some(pronouns) = &person.pronouns {
-            vcf.push_str(&format!("X-PRONOUNS:{}\n", pronouns));
+            vcf.push_str(&format!("X-PRONOUNS:{pronouns}\n"));
         }
     }
 
@@ -749,7 +777,8 @@ fn convert_to_vcf(profile: &Profile) -> Result<String> {
             if let Some(table) = languages.as_table() {
                 for (key, value) in table {
                     if let Some(arr) = value.as_array() {
-                        let items: Vec<String> = arr.iter()
+                        let items: Vec<String> = arr
+                            .iter()
                             .filter_map(|v| v.as_str())
                             .map(|s| s.to_string())
                             .collect();
@@ -771,18 +800,18 @@ fn convert_to_vcf(profile: &Profile) -> Result<String> {
                 if let Some(url) = value.as_str() {
                     // Handle fediverse separately
                     if key == "fediverse" && url.starts_with("@") {
-                        vcf.push_str(&format!("X-FEDIVERSE:{}\n", url));
+                        vcf.push_str(&format!("X-FEDIVERSE:{url}\n"));
                         continue;
                     }
 
                     // Expand short handles to full URLs where appropriate
                     let full_url = if key == "github" && !url.starts_with("http") {
-                        format!("https://github.com/{}", url)
+                        format!("https://github.com/{url}")
                     } else {
                         url.to_string()
                     };
 
-                    vcf.push_str(&format!("URL:{}\n", full_url));
+                    vcf.push_str(&format!("URL:{full_url}\n"));
                 }
             }
         }
@@ -804,20 +833,24 @@ fn convert_to_json(profile: &Profile) -> Result<String> {
     if let Some(person) = &profile.person {
         json.push_str("  \"person\": {\n");
         if let Some(name) = &person.name {
-            json.push_str(&format!("    \"name\": \"{}\",\n", name));
+            json.push_str(&format!("    \"name\": \"{name}\",\n"));
         }
         if let Some(username) = &person.username {
-            json.push_str(&format!("    \"username\": \"{}\",\n", username));
+            json.push_str(&format!("    \"username\": \"{username}\",\n"));
         }
         if let Some(email) = &person.email {
-            json.push_str(&format!("    \"email\": \"{}\",\n", email));
+            json.push_str(&format!("    \"email\": \"{email}\",\n"));
         }
         if !person.roles.is_empty() {
             json.push_str("    \"roles\": [");
-            json.push_str(&person.roles.iter()
-                .map(|r| format!("\"{}\"", r))
-                .collect::<Vec<_>>()
-                .join(", "));
+            json.push_str(
+                &person
+                    .roles
+                    .iter()
+                    .map(|r| format!("\"{r}\""))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
             json.push_str("]\n");
         }
         json.push_str("  }\n");
@@ -835,18 +868,18 @@ fn convert_to_yaml(profile: &Profile) -> Result<String> {
     if let Some(person) = &profile.person {
         yaml.push_str("\nperson:\n");
         if let Some(name) = &person.name {
-            yaml.push_str(&format!("  name: \"{}\"\n", name));
+            yaml.push_str(&format!("  name: \"{name}\"\n"));
         }
         if let Some(username) = &person.username {
-            yaml.push_str(&format!("  username: \"{}\"\n", username));
+            yaml.push_str(&format!("  username: \"{username}\"\n"));
         }
         if let Some(email) = &person.email {
-            yaml.push_str(&format!("  email: \"{}\"\n", email));
+            yaml.push_str(&format!("  email: \"{email}\"\n"));
         }
         if !person.roles.is_empty() {
             yaml.push_str("  roles:\n");
             for role in &person.roles {
-                yaml.push_str(&format!("    - \"{}\"\n", role));
+                yaml.push_str(&format!("    - \"{role}\"\n"));
             }
         }
     }
@@ -861,15 +894,18 @@ fn convert_to_schema_org(profile: &Profile) -> Result<String> {
 
     if let Some(person) = &profile.person {
         if let Some(name) = &person.name {
-            json.push_str(&format!(",\n  \"name\": \"{}\"", name));
+            json.push_str(&format!(",\n  \"name\": \"{name}\""));
         }
 
         if let Some(email) = &person.email {
-            json.push_str(&format!(",\n  \"email\": \"{}\"", email));
+            json.push_str(&format!(",\n  \"email\": \"{email}\""));
         }
 
         if !person.roles.is_empty() {
-            json.push_str(&format!(",\n  \"jobTitle\": \"{}\"", person.roles.join(", ")));
+            json.push_str(&format!(
+                ",\n  \"jobTitle\": \"{}\"",
+                person.roles.join(", ")
+            ));
         }
     }
 
@@ -883,7 +919,7 @@ fn convert_to_schema_org(profile: &Profile) -> Result<String> {
                     // Expand short handles to full URLs
                     let full_url = match key.as_str() {
                         "github" if !url.starts_with("http") => {
-                            format!("https://github.com/{}", url)
+                            format!("https://github.com/{url}")
                         }
                         "fediverse" if url.starts_with("@") => {
                             // Extract instance from @user@instance format
@@ -891,7 +927,7 @@ fn convert_to_schema_org(profile: &Profile) -> Result<String> {
                                 if instance_start > 0 {
                                     let instance = &url[instance_start + 1..];
                                     let username = &url[1..instance_start];
-                                    format!("https://{}/@{}", instance, username)
+                                    format!("https://{instance}/@{username}")
                                 } else {
                                     continue;
                                 }
@@ -901,7 +937,7 @@ fn convert_to_schema_org(profile: &Profile) -> Result<String> {
                         }
                         _ => url.to_string(),
                     };
-                    urls.push(format!("\"{}\"", full_url));
+                    urls.push(format!("\"{full_url}\""));
                 }
             }
 
@@ -933,13 +969,13 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
     // Who
     if let Some(person) = &profile.person {
         if let Some(name) = &person.name {
-            md.push_str(&format!("I'm {}", name));
+            md.push_str(&format!("I'm {name}"));
             if !person.roles.is_empty() {
                 md.push_str(&format!(" ({})", person.roles.join(", ")));
             }
-            md.push_str(".");
+            md.push('.');
             if let Some(pronouns) = &person.pronouns {
-                md.push_str(&format!(" Pronouns: {}.", pronouns));
+                md.push_str(&format!(" Pronouns: {pronouns}."));
             }
             md.push_str("\n\n");
         }
@@ -949,22 +985,25 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
     if let Some(comm) = &profile.communication {
         let mut lines = Vec::new();
         if let Some(style) = &comm.style {
-            lines.push(format!("- Style: {}", style));
+            lines.push(format!("- Style: {style}"));
         }
         if let Some(tone) = &comm.tone {
-            lines.push(format!("- Tone: {}", tone));
+            lines.push(format!("- Tone: {tone}"));
         }
         if let Some(explanations) = &comm.explanations {
-            lines.push(format!("- Explanations: {}", explanations));
+            lines.push(format!("- Explanations: {explanations}"));
         }
         if let Some(code_comments) = &comm.code_comments {
-            lines.push(format!("- Code comments: {}", code_comments));
+            lines.push(format!("- Code comments: {code_comments}"));
         }
         if let Some(v) = comm.emoji_in_code {
             lines.push(format!("- Emoji in code: {}", if v { "yes" } else { "no" }));
         }
         if let Some(v) = comm.emoji_in_commits {
-            lines.push(format!("- Emoji in commits: {}", if v { "yes" } else { "no" }));
+            lines.push(format!(
+                "- Emoji in commits: {}",
+                if v { "yes" } else { "no" }
+            ));
         }
         if !lines.is_empty() {
             md.push_str("## How I work\n\n");
@@ -984,7 +1023,7 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
                     md.push_str("Do:\n\n");
                     for v in arr {
                         if let Some(s) = v.as_str() {
-                            md.push_str(&format!("- {}\n", s));
+                            md.push_str(&format!("- {s}\n"));
                         }
                     }
                     md.push('\n');
@@ -993,7 +1032,7 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
                     md.push_str("Don't:\n\n");
                     for v in arr {
                         if let Some(s) = v.as_str() {
-                            md.push_str(&format!("- {}\n", s));
+                            md.push_str(&format!("- {s}\n"));
                         }
                     }
                     md.push('\n');
@@ -1011,7 +1050,7 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
             if let Some(table) = tools.as_table() {
                 for (key, value) in table {
                     if let Some(s) = value.as_str() {
-                        lines.push(format!("- {}: {}", key, s));
+                        lines.push(format!("- {key}: {s}"));
                     } else if let Some(arr) = value.as_array() {
                         let items = str_array(arr);
                         if !items.is_empty() {
@@ -1046,7 +1085,7 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
             for p in &projects.active {
                 md.push_str(&format!("- **{}**", p.name));
                 if let Some(desc) = &p.description {
-                    md.push_str(&format!(" - {}", desc));
+                    md.push_str(&format!(" - {desc}"));
                 }
                 let mut meta = Vec::new();
                 if let Some(path) = &p.path {
@@ -1071,7 +1110,7 @@ fn convert_to_agents(profile: &Profile) -> Result<String> {
                 md.push_str("## Context\n\n");
                 for (key, value) in table {
                     if let Some(s) = value.as_str() {
-                        md.push_str(&format!("- {}: {}\n", key, s));
+                        md.push_str(&format!("- {key}: {s}\n"));
                     }
                 }
                 md.push('\n');
@@ -1139,7 +1178,7 @@ fn scalar_or_list(value: &toml::Value) -> String {
         toml::Value::Float(f) => f.to_string(),
         toml::Value::Boolean(b) => b.to_string(),
         toml::Value::Array(arr) => str_array(arr).join(", "),
-        other => format!("{:?}", other),
+        other => format!("{other:?}"),
     }
 }
 
