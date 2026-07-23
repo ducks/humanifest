@@ -32,7 +32,7 @@ enum Commands {
     },
     /// Convert whoami profile to different formats
     Convert {
-        /// Output format (vcf, json, yaml)
+        /// Output format (agents, vcf, json, yaml, schema-org)
         format: String,
         /// Path to whoami.toml (default: $AGENT_WHOAMI or ~/.config/agent/whoami.toml)
         #[arg(short, long)]
@@ -642,7 +642,14 @@ fn convert_profile(format: String, input: Option<PathBuf>, out: Option<PathBuf>)
         "json" => convert_to_json(&profile)?,
         "yaml" => convert_to_yaml(&profile)?,
         "schema-org" | "schema.org" => convert_to_schema_org(&profile)?,
-        _ => anyhow::bail!("Unsupported format: {}. Supported formats: vcf, json, yaml, schema-org", format),
+        // Agent instruction files. "claude" (CLAUDE.md) is an alias for the
+        // vendor-neutral "agents" (AGENTS.md) output - same content, the
+        // filename is the only difference between tools.
+        "agents" | "agents.md" | "claude" | "claude.md" => convert_to_agents(&profile)?,
+        _ => anyhow::bail!(
+            "Unsupported format: {}. Supported formats: vcf, json, yaml, schema-org, agents",
+            format
+        ),
     };
 
     // Write to file or stdout
@@ -867,6 +874,232 @@ fn convert_to_schema_org(profile: &Profile) -> Result<String> {
     Ok(json)
 }
 
+/// Render the profile as an AGENTS.md / CLAUDE.md instruction file.
+///
+/// This is the whole point of whoami: define yourself once in whoami.toml and
+/// generate the Markdown context file every agent tool reads, instead of
+/// hand-maintaining AGENTS.md, CLAUDE.md, .cursorrules, etc. separately.
+fn convert_to_agents(profile: &Profile) -> Result<String> {
+    let mut md = String::new();
+
+    md.push_str("# AGENTS.md\n\n");
+    md.push_str(
+        "<!-- Generated from whoami.toml by `wai convert agents`. Edit the TOML, not this file. -->\n\n",
+    );
+
+    // Who
+    if let Some(person) = &profile.person {
+        if let Some(name) = &person.name {
+            md.push_str(&format!("I'm {}", name));
+            if !person.roles.is_empty() {
+                md.push_str(&format!(" ({})", person.roles.join(", ")));
+            }
+            md.push_str(".");
+            if let Some(pronouns) = &person.pronouns {
+                md.push_str(&format!(" Pronouns: {}.", pronouns));
+            }
+            md.push_str("\n\n");
+        }
+    }
+
+    // How to communicate
+    if let Some(comm) = &profile.communication {
+        let mut lines = Vec::new();
+        if let Some(style) = &comm.style {
+            lines.push(format!("- Style: {}", style));
+        }
+        if let Some(tone) = &comm.tone {
+            lines.push(format!("- Tone: {}", tone));
+        }
+        if let Some(explanations) = &comm.explanations {
+            lines.push(format!("- Explanations: {}", explanations));
+        }
+        if let Some(code_comments) = &comm.code_comments {
+            lines.push(format!("- Code comments: {}", code_comments));
+        }
+        if let Some(v) = comm.emoji_in_code {
+            lines.push(format!("- Emoji in code: {}", if v { "yes" } else { "no" }));
+        }
+        if let Some(v) = comm.emoji_in_commits {
+            lines.push(format!("- Emoji in commits: {}", if v { "yes" } else { "no" }));
+        }
+        if !lines.is_empty() {
+            md.push_str("## How I work\n\n");
+            md.push_str(&lines.join("\n"));
+            md.push_str("\n\n");
+        }
+    }
+
+    // Boundaries - the load-bearing section for an agent. Do/Don't.
+    if let Some(boundaries) = &profile.boundaries {
+        if let Some(table) = boundaries.as_table() {
+            let dont = table.get("no").and_then(|v| v.as_array());
+            let doo = table.get("yes").and_then(|v| v.as_array());
+            if dont.is_some() || doo.is_some() {
+                md.push_str("## Boundaries\n\n");
+                if let Some(arr) = doo {
+                    md.push_str("Do:\n\n");
+                    for v in arr {
+                        if let Some(s) = v.as_str() {
+                            md.push_str(&format!("- {}\n", s));
+                        }
+                    }
+                    md.push('\n');
+                }
+                if let Some(arr) = dont {
+                    md.push_str("Don't:\n\n");
+                    for v in arr {
+                        if let Some(s) = v.as_str() {
+                            md.push_str(&format!("- {}\n", s));
+                        }
+                    }
+                    md.push('\n');
+                }
+            }
+        }
+    }
+
+    // Technical stack
+    if let Some(tech) = &profile.technical {
+        let mut lines = Vec::new();
+        collect_tech_lines(&tech.languages, "Languages", &mut lines);
+        collect_tech_lines(&tech.frameworks, "Frameworks", &mut lines);
+        if let Some(tools) = &tech.tools {
+            if let Some(table) = tools.as_table() {
+                for (key, value) in table {
+                    if let Some(s) = value.as_str() {
+                        lines.push(format!("- {}: {}", key, s));
+                    } else if let Some(arr) = value.as_array() {
+                        let items = str_array(arr);
+                        if !items.is_empty() {
+                            lines.push(format!("- {}: {}", key, items.join(", ")));
+                        }
+                    }
+                }
+            }
+        }
+        if !lines.is_empty() {
+            md.push_str("## Stack\n\n");
+            md.push_str(&lines.join("\n"));
+            md.push_str("\n\n");
+        }
+    }
+
+    // Preferences (raw table - flatten generically like `show` does)
+    if let Some(prefs) = &profile.preferences {
+        if let Some(table) = prefs.as_table() {
+            if !table.is_empty() {
+                md.push_str("## Preferences\n\n");
+                push_flattened_bullets(&mut md, table);
+                md.push('\n');
+            }
+        }
+    }
+
+    // Projects
+    if let Some(projects) = &profile.projects {
+        if !projects.active.is_empty() {
+            md.push_str("## Active projects\n\n");
+            for p in &projects.active {
+                md.push_str(&format!("- **{}**", p.name));
+                if let Some(desc) = &p.description {
+                    md.push_str(&format!(" - {}", desc));
+                }
+                let mut meta = Vec::new();
+                if let Some(path) = &p.path {
+                    meta.push(path.clone());
+                }
+                if !p.tech.is_empty() {
+                    meta.push(p.tech.join(", "));
+                }
+                if !meta.is_empty() {
+                    md.push_str(&format!(" ({})", meta.join("; ")));
+                }
+                md.push('\n');
+            }
+            md.push('\n');
+        }
+    }
+
+    // Context - paths worth knowing
+    if let Some(context) = &profile.context {
+        if let Some(table) = context.as_table() {
+            if !table.is_empty() {
+                md.push_str("## Context\n\n");
+                for (key, value) in table {
+                    if let Some(s) = value.as_str() {
+                        md.push_str(&format!("- {}: {}\n", key, s));
+                    }
+                }
+                md.push('\n');
+            }
+        }
+    }
+
+    // Trim any trailing blank lines to a single newline.
+    while md.ends_with("\n\n") {
+        md.pop();
+    }
+
+    Ok(md)
+}
+
+/// Pull the string items out of a TOML array, dropping non-strings.
+fn str_array(arr: &[toml::Value]) -> Vec<String> {
+    arr.iter()
+        .filter_map(|v| v.as_str())
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Append "- Label (key): a, b, c" lines for a technical sub-table
+/// (languages/frameworks are `{ primary = [...], secondary = [...] }`).
+fn collect_tech_lines(value: &Option<toml::Value>, label: &str, out: &mut Vec<String>) {
+    if let Some(table) = value.as_ref().and_then(|v| v.as_table()) {
+        for (key, val) in table {
+            if let Some(arr) = val.as_array() {
+                let items = str_array(arr);
+                if !items.is_empty() {
+                    out.push(format!("- {} ({}): {}", label, key, items.join(", ")));
+                }
+            }
+        }
+    }
+}
+
+/// Flatten a nested TOML table into "- outer.key: value" markdown bullets.
+fn push_flattened_bullets(md: &mut String, table: &toml::map::Map<String, toml::Value>) {
+    for (key, value) in table {
+        match value {
+            toml::Value::Table(inner) => {
+                for (inner_key, inner_val) in inner {
+                    md.push_str(&format!(
+                        "- {}.{}: {}\n",
+                        key,
+                        inner_key,
+                        scalar_or_list(inner_val)
+                    ));
+                }
+            }
+            other => {
+                md.push_str(&format!("- {}: {}\n", key, scalar_or_list(other)));
+            }
+        }
+    }
+}
+
+/// Render a scalar or array TOML value as a compact string.
+fn scalar_or_list(value: &toml::Value) -> String {
+    match value {
+        toml::Value::String(s) => s.clone(),
+        toml::Value::Integer(i) => i.to_string(),
+        toml::Value::Float(f) => f.to_string(),
+        toml::Value::Boolean(b) => b.to_string(),
+        toml::Value::Array(arr) => str_array(arr).join(", "),
+        other => format!("{:?}", other),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -962,6 +1195,102 @@ mod tests {
         // Should not crash with missing fields
         assert!(!vcf.contains("EMAIL"));
         assert!(!vcf.contains("NICKNAME"));
+    }
+
+    #[test]
+    fn test_agents_conversion() {
+        // A profile rich enough to exercise every AGENTS.md section, parsed
+        // from TOML so the raw-Value sections (boundaries, preferences,
+        // context) go through the same path as real files.
+        let toml_src = r#"
+version = "20260330"
+
+[person]
+name = "Test User"
+roles = ["backend engineer", "self-hoster"]
+pronouns = "they/them"
+
+[communication]
+style = "direct, no fluff"
+emoji_in_code = false
+emoji_in_commits = true
+
+[technical.languages]
+primary = ["rust", "bash"]
+
+[technical.tools]
+editor = "vim"
+
+[preferences.code]
+line_length = 100
+testing_philosophy = "integration-over-unit"
+
+[[projects.active]]
+name = "scrob"
+path = "~/dev/scrob"
+description = "Self-hosted scrobbler"
+tech = ["rust", "axum"]
+
+[context]
+notes = "~/claude/notes"
+
+[boundaries]
+no = ["docker for single-VPS", "premature optimization"]
+yes = ["ship early, iterate", "boring technology"]
+"#;
+        let profile: Profile = toml::from_str(toml_src).unwrap();
+        let md = convert_to_agents(&profile).unwrap();
+
+        // Identity line
+        assert!(md.contains("I'm Test User (backend engineer, self-hoster)."));
+        assert!(md.contains("Pronouns: they/them."));
+        // Communication
+        assert!(md.contains("## How I work"));
+        assert!(md.contains("- Style: direct, no fluff"));
+        assert!(md.contains("- Emoji in commits: yes"));
+        assert!(md.contains("- Emoji in code: no"));
+        // Boundaries, both directions
+        assert!(md.contains("## Boundaries"));
+        assert!(md.contains("- ship early, iterate"));
+        assert!(md.contains("- docker for single-VPS"));
+        // Stack
+        assert!(md.contains("- Languages (primary): rust, bash"));
+        assert!(md.contains("- editor: vim"));
+        // Preferences flattened
+        assert!(md.contains("- code.testing_philosophy: integration-over-unit"));
+        assert!(md.contains("- code.line_length: 100"));
+        // Projects
+        assert!(md.contains("- **scrob** - Self-hosted scrobbler (~/dev/scrob; rust, axum)"));
+        // Context
+        assert!(md.contains("- notes: ~/claude/notes"));
+    }
+
+    #[test]
+    fn test_agents_minimal_profile() {
+        // Only a name - must not crash or emit empty section headers.
+        let profile = Profile {
+            version: "20260330".to_string(),
+            person: Some(Person {
+                name: Some("Solo".to_string()),
+                username: None,
+                email: None,
+                roles: vec![],
+                pronouns: None,
+            }),
+            communication: None,
+            technical: None,
+            preferences: None,
+            domains: None,
+            projects: None,
+            context: None,
+            boundaries: None,
+            links: None,
+            api_keys: None,
+        };
+        let md = convert_to_agents(&profile).unwrap();
+        assert!(md.contains("I'm Solo."));
+        assert!(!md.contains("## How I work"));
+        assert!(!md.contains("## Boundaries"));
     }
 
     #[test]
