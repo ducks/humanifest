@@ -154,9 +154,33 @@ current = ["string", ...]    # OPTIONAL
 interested = ["string", ...]  # OPTIONAL
 ```
 
+### `[context]` (OPTIONAL, RECOMMENDED)
+
+How to navigate your workspace. Prefer describing the *map* - where things
+live and how they are named - over enumerating every project. A convention
+("projects live in `~/dev`, one directory each") stays accurate as projects
+come and go; an explicit list goes stale the day you start something new. An
+agent given the map can discover the current set itself (`ls`, grep notes).
+
+```toml
+[context]
+projects_root = "string"         # OPTIONAL - Directory holding your projects (e.g. "~/dev")
+project_layout = "string"        # OPTIONAL - How a project dir is structured/named
+notes = "string"                 # OPTIONAL - Where working notes live
+daily_notes_format = "string"    # OPTIONAL - Path template, e.g. "~/notes/YYYY/YYYY-MM-DD.md"
+dotfiles = "string"              # OPTIONAL
+# Any additional key = "string" path or convention is allowed.
+```
+
+Tools SHOULD render this as guidance an agent can act on ("your projects are
+under `~/dev`; check `~/claude/notes` before assuming"), not as a static list.
+
 ### `[projects]` (OPTIONAL)
 
-Active projects. Each project is a table with these fields:
+Pin a *small* number of projects you want surfaced by name. This is NOT meant
+to be an exhaustive inventory - that is what `context.projects_root` is for.
+Use it only for the one or two things an agent should know about without
+looking. Each entry is a table:
 
 ```toml
 [[projects.active]]
@@ -165,18 +189,6 @@ path = "string"              # OPTIONAL
 description = "string"       # OPTIONAL
 tech = ["string", ...]       # OPTIONAL
 url = "string"               # OPTIONAL
-```
-
-### `[context]` (OPTIONAL)
-
-Important paths and resources.
-
-```toml
-[context]
-dotfiles = "string"              # OPTIONAL
-notes = "string"                 # OPTIONAL
-projects_index = "string"        # OPTIONAL
-daily_notes_format = "string"    # OPTIONAL - Date format template
 ```
 
 ### `[boundaries]` (OPTIONAL)
