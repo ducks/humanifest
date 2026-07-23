@@ -1,6 +1,6 @@
 # whoami Specification
 
-**Version:** 20260330
+**Version:** 20260723
 **Status:** Draft
 
 ## Overview
@@ -13,11 +13,29 @@ Every AI interaction starts cold. You explain your preferences, your stack, your
 
 ## Location
 
-Tools MUST check for `whoami.toml` in this order:
+Profiles live in a per-user config directory and are selected by name, so a
+person can keep several profiles (e.g. `default`, `work`) side by side:
 
-1. `$AGENT_WHOAMI` environment variable (full path)
-2. `~/.config/agent/whoami.toml`
-3. `$XDG_CONFIG_HOME/agent/whoami.toml`
+```
+~/.config/whoami/
+  default.toml
+  work.toml
+```
+
+Tools MUST resolve which profile to read in this order, most-specific first:
+
+1. An explicit path passed by the user (CLI argument, etc.)
+2. `$AGENT_WHOAMI` environment variable (full path to a `.toml`)
+3. A named profile requested by the user (e.g. `--profile work`) →
+   `~/.config/whoami/<name>.toml`
+4. `$WHOAMI_PROFILE` environment variable (a profile name) →
+   `~/.config/whoami/<name>.toml`
+5. `~/.config/whoami/default.toml`
+6. Legacy fallback: `~/.config/agent/whoami.toml`, used only when it exists and
+   `default.toml` does not. Tools SHOULD support this for backward
+   compatibility; new setups SHOULD use `~/.config/whoami/`.
+
+`$XDG_CONFIG_HOME`, when set, replaces `~/.config` in the paths above.
 
 ## Format
 
