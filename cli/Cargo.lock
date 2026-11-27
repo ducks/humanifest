@@ -567,7 +567,10 @@ dependencies = [
  "anyhow",
  "clap",
  "dialoguer",
+ "libc",
  "serde",
+ "serde_json",
+ "tempfile",
  "toml",
 ]
 

@@ -99,6 +99,58 @@ wai show
 Resolution order: an explicit path (or `$AGENT_WHOAMI`) wins, then `--profile`,
 then `$WHOAMI_PROFILE`, then `default.toml`. See [SPEC.md](SPEC.md#location).
 
+## Inspect agent context
+
+```sh
+wai doctor
+wai doctor --profile work --target codex
+wai doctor --input ./whoami.toml --json
+wai doctor --target claude-code --check
+```
+
+Doctor is read-only and checks personal instruction files for Codex and Claude
+Code by default. Repeat `--target` to select agents. It reports the selected
+profile path and the selection source, then each candidate file's status,
+generated marker, comparison, and selection according to file conventions.
+It never prints profile fields, instruction contents, diffs, or parser excerpts.
+
+Profile selection is shared with `show` and `convert`: explicit input,
+`AGENT_WHOAMI`, `--profile`, `WHOAMI_PROFILE`, default, then legacy fallback.
+An absolute `XDG_CONFIG_HOME` replaces `~/.config`; empty/relative XDG values
+are ignored. Empty profile-selection environment variables are ignored. Named
+profiles accept ASCII letters, digits, hyphens and underscores (1–100 chars).
+An explicit selection that is missing does not fall back to another profile.
+A broken default symlink also does not silently select the legacy profile.
+
+File conventions checked (documentation reviewed 2026-11-27):
+
+- Codex: `AGENTS.override.md`, then `AGENTS.md`, under `CODEX_HOME` or
+  `~/.codex`. The first nonempty candidate is selected. A file-read error makes
+  the selection unknown. See the [official guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
+- Claude Code: `CLAUDE.md` under `CLAUDE_CONFIG_DIR` or `~/.claude`.
+  See [user instructions](https://code.claude.com/docs/en/memory) and
+  [configuration directory](https://code.claude.com/docs/en/claude-directory).
+
+A file with the `wai convert agents` generated comment is compared byte for
+byte against current output: `match` or `drift`. A file without that marker is
+`unmanaged`, which means manual review, not an invitation to overwrite it.
+The marker is a convention, not proof of ownership. A generated file reports
+`unavailable` when the profile cannot be rendered. Symlinked dotfiles are read
+and labeled; broken symlinks, nonregular files, invalid UTF-8 and files over
+1 MiB are reported. Encrypted-looking profiles are reported as unsupported;
+doctor does not invoke SOPS or decrypt anything.
+
+`--json` emits a versioned report with `schema_version: 1`. Normal inspection
+exits 0 even when it finds issues; `--check` exits 1 unless the profile is valid
+and each selected agent has a matching selected file. Invalid command arguments
+or configuration resolution errors also exit nonzero. Human output is colorless.
+
+This checks local file conventions, not actual session loading or compliance.
+It does not launch agents, contact services, expand instruction imports, inspect
+project/managed rules, parse agent settings, evaluate context-size limits, or
+claim those settings cannot override discovery. `session_loading_verified` is
+always false. `wai setup` and automatic synchronization are not implemented.
+
 ## Usage
 
 ### For Users

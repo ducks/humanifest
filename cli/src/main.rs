@@ -1,8 +1,9 @@
+mod doctor;
+mod paths;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use dialoguer::{theme::ColorfulTheme, Confirm, Input};
 use serde::Deserialize;
-use std::env;
 use std::fs;
 use std::path::PathBuf;
 
@@ -19,9 +20,24 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Inspect personal instruction files without changing anything.
+    Doctor {
+        #[arg(short, long)]
+        input: Option<PathBuf>,
+        #[arg(short, long)]
+        profile: Option<String>,
+        /// Inspect selected agents; defaults to codex and claude-code.
+        #[arg(long, value_enum)]
+        target: Vec<doctor::Target>,
+        #[arg(long)]
+        json: bool,
+        /// Exit with status 1 when selected files do not match the profile.
+        #[arg(long)]
+        check: bool,
+    },
     /// Initialize a new whoami.toml profile interactively
     Init {
-        /// Output path (default: ~/.config/agent/whoami.toml)
+        /// Output path (default: ~/.config/whoami/default.toml)
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
@@ -137,6 +153,21 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Some(Commands::Doctor {
+            input,
+            profile,
+            target,
+            json,
+            check,
+        }) => {
+            let report = doctor::inspect(&paths::Environment::capture(), input, profile, target)?;
+            let healthy = report.healthy;
+            doctor::print(&report, json)?;
+            if check && !healthy {
+                std::process::exit(1);
+            }
+            Ok(())
+        }
         Some(Commands::Init { output }) => init_profile(output),
         Some(Commands::Show { path, profile }) => show_profile(path, profile),
         Some(Commands::Convert {
@@ -154,64 +185,22 @@ fn main() -> Result<()> {
     }
 }
 
-/// The config directory holding named profiles: ~/.config/whoami/
-fn config_dir() -> PathBuf {
-    PathBuf::from(format!(
-        "{}/.config/whoami",
-        env::var("HOME").unwrap_or_else(|_| ".".to_string())
-    ))
+fn profile_path_for(name: &str) -> Result<PathBuf> {
+    paths::Environment::capture().named(name)
 }
-
-/// Path to a named profile: ~/.config/whoami/<name>.toml
-fn profile_path_for(name: &str) -> PathBuf {
-    config_dir().join(format!("{name}.toml"))
-}
-
-/// The pre-multi-profile location, kept as a fallback so existing setups
-/// keep working: ~/.config/agent/whoami.toml
-fn legacy_path() -> PathBuf {
-    PathBuf::from(format!(
-        "{}/.config/agent/whoami.toml",
-        env::var("HOME").unwrap_or_else(|_| ".".to_string())
-    ))
-}
-
-/// Resolve which whoami.toml to read, most-specific-first:
-///   1. explicit `path` (positional arg or -i/--input)
-///   2. `$AGENT_WHOAMI` (full path)
-///   3. `--profile <name>`            -> ~/.config/whoami/<name>.toml
-///   4. `$WHOAMI_PROFILE` (name)      -> ~/.config/whoami/<name>.toml
-///   5. ~/.config/whoami/default.toml
-///   6. legacy ~/.config/agent/whoami.toml, only if it exists and (5) doesn't
-fn resolve_profile_path(explicit: Option<PathBuf>, profile: Option<String>) -> PathBuf {
-    if let Some(p) = explicit {
-        return p;
-    }
-    if let Ok(env_path) = env::var("AGENT_WHOAMI") {
-        return PathBuf::from(env_path);
-    }
-    if let Some(name) = profile {
-        return profile_path_for(&name);
-    }
-    if let Ok(name) = env::var("WHOAMI_PROFILE") {
-        if !name.is_empty() {
-            return profile_path_for(&name);
-        }
-    }
-    let default = profile_path_for("default");
-    if !default.exists() {
-        let legacy = legacy_path();
-        if legacy.exists() {
-            return legacy;
-        }
-    }
-    default
+fn resolve_profile_path(explicit: Option<PathBuf>, profile: Option<String>) -> Result<PathBuf> {
+    Ok(paths::Environment::capture()
+        .resolve(explicit, profile)?
+        .path)
 }
 
 fn init_profile(output: Option<PathBuf>) -> Result<()> {
     let theme = ColorfulTheme::default();
 
-    let output_path = output.unwrap_or_else(|| profile_path_for("default"));
+    let output_path = match output {
+        Some(path) => path,
+        None => profile_path_for("default")?,
+    };
 
     println!("\nCreating whoami profile at: {}\n", output_path.display());
 
@@ -451,7 +440,7 @@ fn validate_profile(path: PathBuf) -> Result<()> {
 }
 
 fn show_profile(path: Option<PathBuf>, profile: Option<String>) -> Result<()> {
-    let profile_path = resolve_profile_path(path, profile);
+    let profile_path = resolve_profile_path(path, profile)?;
 
     let content = fs::read_to_string(&profile_path)
         .with_context(|| format!("Failed to read file: {}", profile_path.display()))?;
@@ -702,7 +691,7 @@ fn convert_profile(
     profile: Option<String>,
     out: Option<PathBuf>,
 ) -> Result<()> {
-    let profile_path = resolve_profile_path(input, profile);
+    let profile_path = resolve_profile_path(input, profile)?;
 
     let content = fs::read_to_string(&profile_path)
         .with_context(|| format!("Failed to read file: {}", profile_path.display()))?;
@@ -1295,16 +1284,18 @@ mod tests {
 
     #[test]
     fn test_profile_path_for_names_the_file() {
-        let p = profile_path_for("work");
-        assert!(p.ends_with(".config/whoami/work.toml"));
-        assert!(profile_path_for("default").ends_with("default.toml"));
+        let p = profile_path_for("work").unwrap();
+        assert!(p.ends_with("whoami/work.toml"));
+        assert!(profile_path_for("default")
+            .unwrap()
+            .ends_with("default.toml"));
     }
 
     #[test]
     fn test_resolve_explicit_path_wins() {
         // An explicit path beats any profile name (and, in practice, env).
         let explicit = PathBuf::from("/tmp/custom.toml");
-        let got = resolve_profile_path(Some(explicit.clone()), Some("work".to_string()));
+        let got = resolve_profile_path(Some(explicit.clone()), Some("work".to_string())).unwrap();
         assert_eq!(got, explicit);
     }
 
