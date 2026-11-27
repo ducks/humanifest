@@ -714,10 +714,7 @@ fn convert_profile(
         "json" => convert_to_json(&profile)?,
         "yaml" => convert_to_yaml(&profile)?,
         "schema-org" | "schema.org" => convert_to_schema_org(&profile)?,
-        // Agent instruction files. "claude" (CLAUDE.md) is an alias for the
-        // vendor-neutral "agents" (AGENTS.md) output - same content, the
-        // filename is the only difference between tools.
-        "agents" | "agents.md" | "claude" | "claude.md" => convert_to_agents(&profile)?,
+        "agents" | "agents.md" => convert_to_agents(&profile)?,
         _ => anyhow::bail!(
             "Unsupported format: {format}. Supported formats: vcf, json, yaml, schema-org, agents"
         ),
@@ -953,7 +950,7 @@ fn convert_to_schema_org(profile: &Profile) -> Result<String> {
     Ok(json)
 }
 
-/// Render the profile as an AGENTS.md / CLAUDE.md instruction file.
+/// Render the profile as an AGENTS.md instruction file.
 ///
 /// This is the whole point of whoami: define yourself once in whoami.toml and
 /// generate the Markdown context file every agent tool reads, instead of
