@@ -222,6 +222,8 @@ wai convert yaml                        # YAML output to stdout
 
 ### Output Formats
 
+- **AGENTS.md** (`agents`): Markdown instructions generated from your profile.
+  Use `wai convert agents --out AGENTS.md` to write a file.
 - **VCF (vCard 4.0)**: Import your profile into contacts apps. Includes name, email, roles, pronouns, and technical skills.
 - **JSON**: Machine-readable format for integration with other tools.
 - **YAML**: Human-readable structured output.
