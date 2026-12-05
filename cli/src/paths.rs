@@ -6,6 +6,8 @@ use std::{env, path::PathBuf};
 pub(crate) struct Environment {
     pub home: Option<PathBuf>,
     pub xdg: Option<PathBuf>,
+    pub humanifest_path: Option<PathBuf>,
+    pub humanifest_profile: Option<String>,
     pub profile_path: Option<PathBuf>,
     pub profile_name: Option<String>,
     pub codex: Option<PathBuf>,
@@ -26,6 +28,10 @@ impl Environment {
         Self {
             home: path("HOME"),
             xdg: path("XDG_CONFIG_HOME").filter(|p| p.is_absolute()),
+            humanifest_path: path("HUMANIFEST_PATH"),
+            humanifest_profile: env::var("HUMANIFEST_PROFILE")
+                .ok()
+                .filter(|s| !s.is_empty()),
             profile_path: path("AGENT_WHOAMI"),
             profile_name: env::var("WHOAMI_PROFILE").ok().filter(|s| !s.is_empty()),
             codex: path("CODEX_HOME"),
@@ -47,27 +53,49 @@ impl Environment {
         {
             bail!("Profile name must contain only ASCII letters, digits, hyphens or underscores");
         }
-        Ok(self.config()?.join("whoami").join(format!("{name}.toml")))
+        Ok(self
+            .config()?
+            .join("humanifest")
+            .join(if name == "default" {
+                "humanifest.toml".to_owned()
+            } else {
+                format!("{name}.toml")
+            }))
+    }
+    fn named_read(&self, name: &str) -> Result<PathBuf> {
+        let canonical = self.named(name)?;
+        let legacy = self.config()?.join("whoami").join(format!("{name}.toml"));
+        Ok(if missing(&canonical) && !missing(&legacy) {
+            legacy
+        } else {
+            canonical
+        })
     }
     pub fn resolve(&self, explicit: Option<PathBuf>, named: Option<String>) -> Result<Selection> {
         let (path, source) = if let Some(path) = explicit {
             (path, "argument")
+        } else if let Some(path) = &self.humanifest_path {
+            (path.clone(), "HUMANIFEST_PATH")
         } else if let Some(path) = &self.profile_path {
             (path.clone(), "AGENT_WHOAMI")
         } else if let Some(name) = named {
-            (self.named(&name)?, "--profile")
+            (self.named_read(&name)?, "--profile")
+        } else if let Some(name) = &self.humanifest_profile {
+            (self.named_read(name)?, "HUMANIFEST_PROFILE")
         } else if let Some(name) = &self.profile_name {
-            (self.named(name)?, "WHOAMI_PROFILE")
+            (self.named_read(name)?, "WHOAMI_PROFILE")
         } else {
-            let default = self.named("default")?;
+            let canonical = self.named("default")?;
+            let old_default = self.config()?.join("whoami/default.toml");
             let legacy = self.config()?.join("agent/whoami.toml");
-            // Only absence triggers fallback; unreadable paths and broken links do not.
-            let missing = std::fs::symlink_metadata(&default)
-                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
-            if missing && std::fs::symlink_metadata(&legacy).is_ok() {
+            if !missing(&canonical) {
+                (canonical, "default")
+            } else if !missing(&old_default) {
+                (old_default, "legacy_fallback")
+            } else if !missing(&legacy) {
                 (legacy, "legacy_fallback")
             } else {
-                (default, "default")
+                (canonical, "default")
             }
         };
         Ok(Selection { path, source })
@@ -86,6 +114,10 @@ impl Environment {
     }
 }
 
+fn missing(path: &std::path::Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,7 +131,7 @@ mod tests {
         };
         assert_eq!(
             env.named("work").unwrap(),
-            dir.path().join("config/whoami/work.toml")
+            dir.path().join("config/humanifest/work.toml")
         );
         let legacy = env.config().unwrap().join("agent/whoami.toml");
         std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
@@ -133,6 +165,40 @@ mod tests {
         for name in ["", "../outside", "foo/bar", "/absolute", "a\\b"] {
             assert!(env.named(name).is_err());
         }
+    }
+    #[test]
+    fn new_environment_precedence_and_legacy_named_fallback() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut env = Environment {
+            xdg: Some(tmp.path().into()),
+            ..Default::default()
+        };
+        let legacy = tmp.path().join("whoami/work.toml");
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        std::fs::write(&legacy, "fixture").unwrap();
+        assert_eq!(env.resolve(None, Some("work".into())).unwrap().path, legacy);
+        env.profile_name = Some("old".into());
+        env.humanifest_profile = Some("work".into());
+        assert_eq!(
+            env.resolve(None, None).unwrap().source,
+            "HUMANIFEST_PROFILE"
+        );
+        assert_eq!(
+            env.resolve(None, Some("explicit".into())).unwrap().source,
+            "--profile"
+        );
+        env.profile_path = Some(tmp.path().join("old.toml"));
+        env.humanifest_path = Some(tmp.path().join("new.toml"));
+        assert_eq!(
+            env.resolve(None, Some("explicit".into())).unwrap().source,
+            "HUMANIFEST_PATH"
+        );
+        assert_eq!(
+            env.resolve(Some("chosen.toml".into()), None)
+                .unwrap()
+                .source,
+            "argument"
+        );
     }
     #[test]
     fn missing_home_is_an_error_not_a_relative_config_directory() {
