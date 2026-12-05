@@ -1,7 +1,6 @@
 use crate::{
     convert_to_agents,
     paths::{Environment, Selection},
-    Profile,
 };
 use anyhow::Result;
 use clap::ValueEnum;
@@ -13,8 +12,10 @@ use std::{
 };
 
 const LIMIT: u64 = 1024 * 1024;
-const MARKER: &str =
+const LEGACY_MARKER: &str =
     "<!-- Generated from whoami.toml by `wai convert agents`. Edit the TOML, not this file. -->";
+const MARKER: &str =
+    "<!-- Generated from humanifest.toml by `humanifest convert agents`. Edit the TOML, not this file. -->";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ValueEnum)]
 #[serde(rename_all = "kebab-case")]
 pub enum Target {
@@ -126,11 +127,14 @@ fn inspect_file(path: PathBuf, expected: Option<&str>) -> FileReport {
             if text.trim().is_empty() {
                 file.status = "empty";
             }
-            file.generated_marker = text.lines().take(4).any(|line| line == MARKER);
+            file.generated_marker = text
+                .lines()
+                .take(4)
+                .any(|line| line == MARKER || line == LEGACY_MARKER);
             file.comparison = if !file.generated_marker {
                 "unmanaged"
             } else if let Some(expected) = expected {
-                if text == expected {
+                if text == expected || text == expected.replacen(MARKER, LEGACY_MARKER, 1) {
                     "match"
                 } else {
                     "drift"
@@ -154,16 +158,11 @@ pub fn inspect(
         Err(status) => (status, None),
         Ok(contents) => {
             // No decryption subprocesses. SOPS output belongs in explicit workflows.
-            if contents.contains("ENC[") || contents.contains("[sops") {
+            if crate::validation::encrypted(&contents) {
                 ("encrypted_unsupported", None)
             } else {
-                match toml::from_str::<Profile>(&contents) {
-                    Ok(profile)
-                        if profile.version.len() == 8
-                            && profile.version.bytes().all(|b| b.is_ascii_digit()) =>
-                    {
-                        ("valid", Some(convert_to_agents(&profile)?))
-                    }
+                match crate::validation::parse(&contents) {
+                    Ok(profile) => ("valid", Some(convert_to_agents(&profile)?)),
                     _ => ("invalid_profile", None),
                 }
             }

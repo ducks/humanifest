@@ -1,16 +1,12 @@
-{ pkgs ? import <nixpkgs> {} }:
-
+# Legacy nix-shell entry point, using the same locked nixpkgs as the flake.
 let
-  rust-overlay = import (builtins.fetchTarball
-    "https://github.com/oxalica/rust-overlay/archive/master.tar.gz");
-  pkgs' = import <nixpkgs> { overlays = [ rust-overlay ]; };
-  rust = pkgs'.rust-bin.stable."1.88.0".default;
-in
-pkgs'.mkShell {
-  buildInputs = with pkgs' ; [
-    rust
-    rust-analyzer
-  ];
-
-  RUST_BACKTRACE = 1;
+  locked = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked;
+  source = builtins.fetchTarball {
+    url = "https://github.com/${locked.owner}/${locked.repo}/archive/${locked.rev}.tar.gz";
+    sha256 = locked.narHash;
+  };
+  pkgs = import source {};
+in pkgs.mkShell {
+  packages = with pkgs; [ cargo rustc rustfmt clippy rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml ];
+  RUST_BACKTRACE = "1";
 }

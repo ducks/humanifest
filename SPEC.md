@@ -1,47 +1,52 @@
-# whoami Specification
+# Humanifest Specification
 
 **Version:** 20260723
 **Status:** Draft
 
 ## Overview
 
-`whoami.toml` is a standard format for defining a person's identity, preferences, and context for AI agents. It provides a portable, version-controlled profile that AI tools can read to understand who they're interacting with.
+Humanifest is an open format for portable, human-owned, machine-readable
+identity: how a person works, thinks, learns, communicates and collaborates.
+**Define yourself before an algorithm does.** The project domain is humanifest.dev.
 
-## Purpose
+AI agents are one consumer alongside development environments, personal
+software, organizations, communities and adaptive interfaces. A manifest is a
+partial, revisable declaration, not an exhaustive or verified description of a
+person. Its ownership and interpretation remain with the individual.
 
-Every AI interaction starts cold. You explain your preferences, your stack, your projects. Then you switch tools and repeat it. `whoami.toml` solves this by providing a single source of truth about you that AI agents can reference.
+## Semantics and authorization
 
-## Location
+Existing fields describe what their author declares. Learning interests are not
+claims of expertise; desired behavior is not evidence of observed behavior.
+Consumers MUST NOT silently promote observations, aspirations or inferred traits
+to declarations. This draft has no standardized provenance or uncertainty model;
+see [the roadmap](docs/ROADMAP.md) before introducing such extensions.
 
-Profiles live in a per-user config directory and are selected by name, so a
-person can keep several profiles (e.g. `default`, `work`) side by side:
+Preferences, paths and boundaries are not authorization grants. A consumer MUST
+obtain appropriate permission before accessing resources, delegating work,
+modifying files, contacting services or disclosing information. A manifest
+cannot override the consumer's security policy or another person's rights.
+Consumers MUST NOT execute manifest strings as code or commands.
 
-```
-~/.config/whoami/
-  default.toml
-  work.toml
-```
+## Location and implementation independence
 
-Tools MUST resolve which profile to read in this order, most-specific first:
+The canonical filename is `humanifest.toml`. The specification defines content,
+not a mandatory operating-system directory or CLI. Implementations MAY accept
+an explicit path anywhere the owner chooses. The reference CLI uses
+`$XDG_CONFIG_HOME/humanifest/humanifest.toml`, falling back to
+`~/.config/humanifest/humanifest.toml`. Independent named profiles use
+`humanifest/<name>.toml`; `default` selects the canonical file.
 
-1. An explicit path passed by the user (CLI argument, etc.)
-2. `$AGENT_WHOAMI` environment variable (full path to a `.toml`)
-3. A named profile requested by the user (e.g. `--profile work`) →
-   `~/.config/whoami/<name>.toml`
-4. `$WHOAMI_PROFILE` environment variable (a profile name) →
-   `~/.config/whoami/<name>.toml`
-5. `~/.config/whoami/default.toml`
-6. Legacy fallback: `~/.config/agent/whoami.toml`, used only when it exists and
-   `default.toml` does not. Tools SHOULD support this for backward
-   compatibility; new setups SHOULD use `~/.config/whoami/`.
-
-`$XDG_CONFIG_HOME`, when set, replaces `~/.config` in the paths above.
+See [migration and resolution](docs/MIGRATION.md) for deterministic CLI path
+precedence and legacy compatibility. Discovery never scans repositories or the
+current directory implicitly. Profiles are independent; imports, inheritance
+and context merging are not implemented.
 
 ## Format
 
 The file MUST be valid TOML. The top-level structure consists of these sections:
 
-- `[person]` - Identity and basic information (REQUIRED)
+- `[person]` - Identity and basic information (OPTIONAL)
 - `[communication]` - Communication style and preferences (OPTIONAL)
 - `[technical]` - Technical skills and tools (OPTIONAL)
 - `[preferences]` - Coding and workflow preferences (OPTIONAL)
@@ -50,7 +55,7 @@ The file MUST be valid TOML. The top-level structure consists of these sections:
 - `[context]` - Important paths and resources (OPTIONAL)
 - `[boundaries]` - Hard constraints and principles (OPTIONAL)
 - `[links]` - Online presence and social profiles (OPTIONAL)
-- `[api_keys]` - API credentials (OPTIONAL, SOPS-encrypted recommended)
+- `[api_keys]` - Legacy API credentials (OPTIONAL, discouraged)
 
 ## Required Fields
 
@@ -60,7 +65,11 @@ Only one field is REQUIRED:
 version = "20260330"
 ```
 
-The version uses date-based format: `YYYYMMDD` for the specification release date.
+The version uses eight ASCII digits, `YYYYMMDD`, identifying a specification
+release rather than a person’s revision date. This compatible draft preserves
+the 20260330 and 20260723 shapes; the rebrand does not rewrite existing versions.
+Validation checks the eight-digit shape, not calendar validity or whether a
+release exists. Future version semantics are not certified by shape validation.
 
 All other sections and fields are OPTIONAL. Tools MUST handle missing sections gracefully.
 
@@ -74,7 +83,7 @@ Basic identity information.
 [person]
 name = "string"           # RECOMMENDED
 username = "string"       # OPTIONAL
-email = "string"          # OPTIONAL (consider SOPS encryption)
+email = "string"          # OPTIONAL (private unless explicitly shared)
 roles = ["string", ...]   # OPTIONAL
 pronouns = "string"       # OPTIONAL
 ```
@@ -160,7 +169,7 @@ How to navigate your workspace. Prefer describing the *map* - where things
 live and how they are named - over enumerating every project. A convention
 ("projects live in `~/dev`, one directory each") stays accurate as projects
 come and go; an explicit list goes stale the day you start something new. An
-agent given the map can discover the current set itself (`ls`, grep notes).
+authorized consumer can use this map to locate resources within its permitted scope.
 
 ```toml
 [context]
@@ -172,15 +181,15 @@ dotfiles = "string"              # OPTIONAL
 # Any additional key = "string" path or convention is allowed.
 ```
 
-Tools SHOULD render this as guidance an agent can act on ("your projects are
-under `~/dev`; check `~/claude/notes` before assuming"), not as a static list.
+Tools SHOULD present these as workspace conventions. Paths describe locations;
+they do not grant permission to read, enumerate or modify their contents.
 
 ### `[projects]` (OPTIONAL)
 
 Pin a *small* number of projects you want surfaced by name. This is NOT meant
 to be an exhaustive inventory - that is what `context.projects_root` is for.
-Use it only for the one or two things an agent should know about without
-looking. Each entry is a table:
+Use it for projects a chosen consumer needs surfaced without further discovery.
+Each entry is a table:
 
 ```toml
 [[projects.active]]
@@ -219,7 +228,9 @@ linkedin = "string"     # OPTIONAL - LinkedIn profile URL
 
 ### `[api_keys]` (OPTIONAL)
 
-API credentials. SHOULD be encrypted with SOPS or similar.
+Legacy credential section, retained for compatibility. Keep credentials in a
+separate secret store instead. Reference exports omit this section and `show`
+redacts all values. These omissions are not a general privacy filter.
 
 ```toml
 [api_keys]
@@ -231,36 +242,33 @@ github = "string or ENC[...]"
 
 ## Privacy and Security
 
-### Sensitive Data
+All fields may be sensitive, including names, workspace paths, projects,
+boundaries and custom extensions. Local ownership is the default; no CLI command
+contacts an AI provider or uploads a manifest. Explicitly invoking an export
+only writes to stdout or the chosen local file, not to a remote service.
 
-The following fields commonly contain sensitive data and SHOULD be encrypted:
+Consumers MUST minimize disclosure for their purpose and obtain explicit consent
+before sending declarations externally. A user MUST review an export before
+sharing it. The reference CLI's exports are projections, not anonymization.
+Removing email and api_keys alone does not make a document public-safe.
 
-- `person.email`
-- `api_keys.*` (all keys)
-- Any custom fields containing tokens, passwords, or personal information
+### Encryption
 
-### SOPS Integration
+Encryption is not part of this draft's wire format. The reference implementation
+does not decrypt SOPS documents and rejects inputs containing `ENC[` or `[sops`
+(including in comments) rather than treating ciphertext as identity. The old
+requirement that every tool support SOPS was unimplemented and is withdrawn.
+Owners may explicitly decrypt with their chosen external tooling into a
+protected local file, then pass that path. Tools MUST NOT silently invoke a
+secret manager or decrypt and export sensitive material.
 
-When using SOPS:
+### Writes
 
-1. Encrypt specific fields in-place: `sops -e -i whoami.toml`
-2. Decrypt when reading: `sops -d whoami.toml`
-3. Tools MUST support reading SOPS-encrypted TOML files
-
-Example encrypted field:
-
-```toml
-email = "ENC[AES256_GCM,data:xQx...,iv:...,tag:...,type:str]"
-```
-
-### Shareable Profile
-
-Users MAY create a public version by removing sensitive fields:
-
-```bash
-cp whoami.toml whoami.pub.toml
-# Remove [api_keys] section and person.email
-```
+Creation and migration use exclusive creation (no overwrite or destination
+symlink following), with owner-only file permissions on Unix. Migration retains
+the original bytes, including unknown extensions. Protect parent directories and
+backups; platform ACLs remain the owner's responsibility. `convert --out` retains
+its existing overwrite behavior: review the destination and its permissions.
 
 ## Version Evolution
 
@@ -268,7 +276,10 @@ The `version` field uses date-based versioning in the format `YYYYMMDD`.
 
 Each version represents a snapshot of the specification at that date. Tools MUST ignore unknown fields and sections to support forward compatibility.
 
-Versions are additive—new versions add optional fields but don't remove or break existing ones.
+Compatible revisions SHOULD be additive. Breaking semantics require an explicit
+version/migration plan. Unknown fields MUST be ignored by consumers unless an
+extension is explicitly supported, and preserved by migration/editing tools.
+Ignoring an extension does not mean it has been validated or authorized.
 
 ## Tool Integration
 
@@ -276,9 +287,9 @@ Versions are additive—new versions add optional fields but don't remove or bre
 
 Tools SHOULD:
 
-1. Check for `whoami.toml` at standard locations
+1. Check for `humanifest.toml` at standard locations
 2. Parse as TOML
-3. Handle SOPS-encrypted fields if present
+3. Reject unsupported encrypted input without disclosing it
 4. Gracefully handle missing sections or fields
 5. Validate the `version` field is present
 
@@ -293,17 +304,30 @@ Tools MAY:
 
 Tools MUST NOT:
 
-- Modify `whoami.toml` without explicit user permission
+- Modify `humanifest.toml` without explicit user permission
 - Share profile contents with external services without consent
 - Assume all sections or fields are present
 
 ## Example
 
-See [examples/whoami.toml](examples/whoami.toml) for a complete example.
+See [examples/humanifest.toml](examples/humanifest.toml) for a complete example.
 
-## Validator
+## Validation and reference implementation
 
-A reference validator tool is available at [validator/](validator/).
+The reference CLI is in [cli/](cli/). `humanifest path/to/humanifest.toml`
+validates syntax and all documented field types. Required project names must be
+nonempty. Unknown properties are allowed, except within explicitly homogeneous
+maps (`context`, `links`, `api_keys`: strings; `technical.frameworks`: string
+arrays). The same validation applies to display, exports, migration and doctor.
+
+[JSON Schema](schemas/humanifest.schema.json) describes the TOML data model
+converted to JSON, using draft 2020-12. It is an independent interoperability
+artifact; `$id` identifies the intended schema namespace, not a promise that
+that URL is already hosted. The reference validator interprets only the small
+vocabulary used by this bundled schema, not arbitrary third-party schemas.
+Encryption rejection is a reference-tool policy in addition to schema validation.
+Schema and package distribution copies are checked for equality by tests.
+
 
 ## License
 

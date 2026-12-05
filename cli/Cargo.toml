@@ -1,23 +1,21 @@
 [package]
-name = "whoami-cli"
+name = "humanifest"
 version = "20260723.0.1"
 edition = "2021"
+rust-version = "1.88"
+default-run = "humanifest"
 authors = ["Jake Goldsborough <github@pancakes.email>"]
-description = "CLI tool for whoami.toml - portable AI agent profiles. Create and validate profiles interactively."
+description = "Humanifest: portable, human-owned declarative identity"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/jakegoldsborough/whoami-spec"
-homepage = "https://github.com/jakegoldsborough/whoami-spec"
-documentation = "https://github.com/jakegoldsborough/whoami-spec#readme"
-keywords = ["ai", "agent", "profile", "config", "toml"]
+repository = "https://github.com/ducks/whoami-spec"
+homepage = "https://humanifest.dev"
+documentation = "https://github.com/ducks/whoami-spec#readme"
+keywords = ["identity", "manifest", "profile", "config", "toml"]
 categories = ["command-line-utilities", "config"]
 readme = "../README.md"
 
 [[bin]]
-name = "wai"
-path = "src/main.rs"
-
-[[bin]]
-name = "whoami-cli"
+name = "humanifest"
 path = "src/main.rs"
 
 [dependencies]
