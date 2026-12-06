@@ -1,8 +1,8 @@
 [package]
 name = "humanifest"
-version = "20260723.0.1"
+version = "20261206.0.0"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.100.1"
 default-run = "humanifest"
 authors = ["Jake Goldsborough <github@pancakes.email>"]
 description = "Humanifest: portable, human-owned declarative identity"

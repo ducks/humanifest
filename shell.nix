@@ -1,12 +1,15 @@
-# Legacy nix-shell entry point, using the same locked nixpkgs as the flake.
+# Legacy nix-shell entry point; uses the same locked inputs and Rust toolchain.
 let
-  locked = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked;
-  source = builtins.fetchTarball {
+  nodes = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes;
+  fetch = locked: builtins.fetchTarball {
     url = "https://github.com/${locked.owner}/${locked.repo}/archive/${locked.rev}.tar.gz";
     sha256 = locked.narHash;
   };
-  pkgs = import source {};
+  pkgs = import (fetch nodes.nixpkgs.locked) {
+    overlays = [ (import (fetch nodes.rust-overlay.locked)) ];
+  };
+  rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 in pkgs.mkShell {
-  packages = with pkgs; [ cargo rustc rustfmt clippy rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml ];
+  packages = with pkgs; [ rust rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml ];
   RUST_BACKTRACE = "1";
 }
