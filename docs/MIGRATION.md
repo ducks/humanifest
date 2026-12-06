@@ -1,10 +1,15 @@
 # Migrating from whoami-spec
 
-The project and primary executable are Humanifest / `humanifest`. The intended
-repository name is `humanifest`; renaming the remote and publishing packages or
-humanifest.dev require a separate operator decision. Source installation works
-with this local checkout today. The existing remote URL is intentionally retained
-until the repository is actually renamed.
+The project and primary executable are Humanifest / `humanifest`. The GitHub
+repository is now https://github.com/ducks/humanifest. Existing local checkouts
+can update their remote with:
+
+```sh
+git remote set-url origin git@github.com:ducks/humanifest.git
+```
+
+The project domain is humanifest.dev. Package publication and website deployment
+remain separate release steps.
 
 ## Compatibility
 

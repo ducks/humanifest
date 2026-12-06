@@ -53,3 +53,18 @@ layouts were visually inspected. The displayed TOML and internal navigation
 anchors were validated. A manual Pages deployment workflow is prepared, not run.
 Crates.io's API and sparse index returned 404 for humanifest at the availability
 check; installation remains from source until publication is confirmed.
+
+## On-site documentation and approved repository rename
+
+Added generated Specification and Get Started pages, with section navigation,
+active site tabs and source-relative links. Six Python tests pass, including
+checks for unique/working section anchors, links from nested documents, and
+escaped code examples. All three local pages return HTTP 200; desktop and mobile
+layouts were inspected, with no mobile horizontal overflow. The Get Started
+page and README mention the crates.io install command with an explicit
+first-release-pending notice; no package has been published by this change.
+
+The owner approved renaming the GitHub repository. The API confirms
+`ducks/humanifest`; origin, package metadata and website links are updated.
+The preview now runs independently of tool sessions as the transient user unit
+`humanifest-preview.service`. Website deployment and Git pushes remain separate.

@@ -69,6 +69,6 @@ confirmation variable is required: invoking `make release` is the publishing act
    `cargo install humanifest --locked`. Registry indexing can take time. A failed
    response does not justify blindly retrying a possibly accepted publication.
 
-The current remote remains whoami-spec until a separate approved rename. Update
-repository/documentation URLs after that rename, not before. Website deployment
+The repository is now ducks/humanifest; package metadata and site links use that
+name. Website deployment
 uses a separate manual Pages workflow; package publication does not deploy it.

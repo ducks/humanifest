@@ -12,10 +12,19 @@ software, organizations, communities and adaptive interfaces can use the same
 open format. A person is neither static nor fully described by a manifest.
 
 Domain: humanifest.dev (registered; hosting is separate).
-Formerly `whoami-spec`; remote renaming and package publication are not part of
-this refactor.
+Formerly `whoami-spec`. The repository is now https://github.com/ducks/humanifest.
+Package publication and website deployment are separate release steps.
 
 ## Start locally
+
+Once the first crates.io release is published, install with:
+
+```sh
+cargo install humanifest --locked
+```
+
+**Release pending:** this command requires the first published `humanifest`
+package. For now, install from the checkout with Rust 1.100.1 or later:
 
 ```sh
 cargo install --path cli --locked

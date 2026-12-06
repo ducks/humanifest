@@ -153,7 +153,7 @@ polymorphism now; rejected as premature abstraction.
 ## Launch sequencing
 
 Finish local conformance and review first. humanifest.dev was registered through
-`~/dev/namecom-cli` after explicit approval; see LAUNCH.md. Remote rename to `humanifest`,
-package availability checks/publication, tags, pushes and website deployment are
+`~/dev/namecom-cli` after explicit approval; see LAUNCH.md. The GitHub repository has also been renamed to `ducks/humanifest`.
+Package availability checks/publication, tags, pushes and website deployment are
 separate approved actions. Owning a domain does not automatically host the schema
 or authorize disclosure of anyone's manifest.
