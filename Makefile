@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 CARGO := cargo
 MANIFEST := --manifest-path cli/Cargo.toml
-.PHONY: help build test clippy fmt fmt-check lint validate clean install release-check release publish version-bump install-hooks site-preview
+.PHONY: help build test clippy fmt fmt-check lint validate clean install release-check release publish version-bump install-hooks site-preview site-build
 help:
 	@echo "Humanifest: build test lint validate install site-preview"
 	@echo "make version-bump [VERSION=YYYYMMDD.0.N] - prepare a version (no commit)"
@@ -41,5 +41,7 @@ install-hooks:
 	@mkdir -p .git/hooks
 	@printf '#!/usr/bin/env bash\nset -e\nexec make lint\n' > .git/hooks/pre-push
 	@chmod +x .git/hooks/pre-push
-site-preview:
+site-build:
+	python3 scripts/build_site.py
+site-preview: site-build
 	python3 -m http.server 8094 --bind 127.0.0.1 --directory site

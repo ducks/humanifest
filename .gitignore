@@ -14,3 +14,7 @@ Thumbs.db
 
 # Python development helpers
 __pycache__/
+
+# Generated from SPEC.md by make site-build
+site/spec.html
+site/get-started.html

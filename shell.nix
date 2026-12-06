@@ -10,6 +10,6 @@ let
   };
   rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 in pkgs.mkShell {
-  packages = with pkgs; [ rust rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml ];
+  packages = with pkgs; [ rust rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml python3Packages.markdown ];
   RUST_BACKTRACE = "1";
 }

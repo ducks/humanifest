@@ -1,7 +1,9 @@
 # Humanifest launch plan
 
 The intended public name is Humanifest, repository humanifest, domain humanifest.dev.
-Local work does not rename the existing GitHub repository or publish a package.
+The owner subsequently approved renaming the GitHub repository to
+https://github.com/ducks/humanifest. The rename is complete; the local origin,
+package metadata and site links now use that name.
 
 ## Domain purchase using namecom-cli
 
@@ -32,5 +34,5 @@ the existing recovery record and Name.com orders; never blindly retry or delete
 the guard. Registration alone does not configure DNS or host a website.
 
 After ownership is confirmed, separately approve hosting/DNS, publish the schema
-at its stable URL, rename the remote repository, update package metadata and
+at its stable URL, and
 review release artifacts. Keep domain/registry receipts out of the public repo.

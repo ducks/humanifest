@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{TITLE}} — Humanifest</title>
+  <meta name="description" content="{{DESCRIPTION}}">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="page-shell">
+  <header>
+    <a class="brand" href="index.html" aria-label="Humanifest home"><img src="mark.svg" width="32" height="32" alt="">humanifest<span class="brand-period">.</span></a>
+    <nav aria-label="Main navigation">
+      <a href="index.html">Overview</a>
+      <a href="spec.html" {{SPEC_ACTIVE}}>Specification</a>
+      <a href="get-started.html" {{START_ACTIVE}}>Get started</a>
+      <a href="https://github.com/ducks/humanifest">GitHub</a>
+    </nav>
+  </header>
+  <main id="main" class="spec-layout">
+    <aside class="spec-sidebar" aria-label="Page navigation">
+      <details open><summary>On this page</summary><nav aria-label="Page sections">{{TOC}}</nav></details>
+      <a class="spec-source" href="{{SOURCE}}">View source on GitHub</a>
+    </aside>
+    <article class="spec-content">{{CONTENT}}</article>
+  </main>
+  <footer><a class="brand" href="index.html">humanifest<span class="brand-period">.</span></a><p>Open specification: CC0 · Reference code: MIT / Apache-2.0</p><a href="get-started.html" {{START_ACTIVE}}>Get started</a></footer>
+</div>
+</body>
+</html>
