@@ -32,3 +32,24 @@ compatibility is made; those limits are documented in the roadmap.
 The separate, explicitly approved domain registration succeeded; see LAUNCH.md.
 No GitHub repository rename, push, package publication, DNS update or website
 deployment was performed.
+
+## Landing page and first-release preparation
+
+The follow-up pins Rust 1.100.1 (official stable channel dated 2026-11-27) through
+rust-toolchain.toml, CI and a locked rust-overlay for Nix. The package minimum
+Rust version is now 1.100.1. The prepared package is 20261206.0.0; package calendar
+versions use UTC, independently of specification versions.
+
+`make release-check` passed: 30 Rust tests, three release-helper tests, 18 schema
+conformance cases, formatting, Clippy, release build and offline Cargo package
+verification. Version-helper tests cover date increments, explicit-version
+validation, offline checking and restoring both files after failure. A direct
+check confirmed `make release` rejects a dirty checkout before invoking checks or
+publication. The Nix package also built successfully with Rust 1.100.1.
+
+The static landing page returned HTTP 200 with both assets available. Browser
+checks at 1440px desktop and 390px mobile found no horizontal overflow; both
+layouts were visually inspected. The displayed TOML and internal navigation
+anchors were validated. A manual Pages deployment workflow is prepared, not run.
+Crates.io's API and sparse index returned 404 for humanifest at the availability
+check; installation remains from source until publication is confirmed.

@@ -115,10 +115,12 @@ nix develop
 make lint
 make build
 make install
-make release
+make release-check
 ```
 
-`make release` performs local checks and builds only: no pushes, tags or uploads.
+`make release-check` verifies locally without uploading. `make release` checks a
+clean checkout, runs verification, and publishes to crates.io. Neither command
+creates commits/tags or pushes to GitHub.
 See [development and release](docs/DEVELOPMENT.md), [audit](docs/AUDIT.md),
 [validation](docs/VALIDATION.md), [roadmap](docs/ROADMAP.md) and
 [contributing](CONTRIBUTING.md). The specification/schema are independent of the
@@ -130,3 +132,5 @@ for the refactor.
 The specification remains CC0 1.0 Universal. Reference code remains dual licensed
 MIT OR Apache-2.0, preserving the original licensing model. See LICENSE and the
 package metadata. This rebrand does not change existing license grants.
+
+The static [landing page](site/README.md) can be previewed with `make site-preview`.

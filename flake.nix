@@ -1,13 +1,18 @@
 {
   description = "Humanifest development and reference CLI";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  outputs = { self, nixpkgs }:
+  inputs.rust-overlay.url = "github:oxalica/rust-overlay";
+  inputs.rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
+  outputs = { self, nixpkgs, rust-overlay }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
-      eachSystem = f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs { inherit system; }));
+      eachSystem = f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs { inherit system; overlays = [ rust-overlay.overlays.default ]; }));
     in {
-      packages = eachSystem (pkgs: {
-        default = pkgs.rustPlatform.buildRustPackage {
+      packages = eachSystem (pkgs: let
+        rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+        platform = pkgs.makeRustPlatform { cargo = rust; rustc = rust; };
+      in {
+        default = platform.buildRustPackage {
           pname = "humanifest";
           version = (builtins.fromTOML (builtins.readFile ./cli/Cargo.toml)).package.version;
           src = pkgs.lib.cleanSourceWith {
@@ -20,9 +25,9 @@
           meta.mainProgram = "humanifest";
         };
       });
-      devShells = eachSystem (pkgs: {
+      devShells = eachSystem (pkgs: let rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml; in {
         default = pkgs.mkShell {
-          packages = with pkgs; [ cargo rustc rustfmt clippy rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml ];
+          packages = with pkgs; [ rust rust-analyzer gnumake python3 python3Packages.jsonschema python3Packages.pyyaml ];
           RUST_BACKTRACE = "1";
         };
       });

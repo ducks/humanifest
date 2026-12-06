@@ -10,8 +10,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
-      - run: rustup default 1.88.0
+      - run: rustup show active-toolchain
       - run: python -m pip install -r scripts/requirements-validation.txt
       - run: make lint
       - run: make build
